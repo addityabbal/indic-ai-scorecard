@@ -24,6 +24,45 @@ cases/*.jsonl ──► harness/run.py ──► results/<month>/answers.jsonl  
                scoring/calibrate.py (judge vs people)┘
 ```
 
+<!-- how-i-built-it:start -->
+## How I built it
+
+The questions I'd expect with the laptop closed, answered. Also on [adityabal.com](https://adityabal.com/projects/indic-ai-scorecard#how-i-built-it).
+
+### How does it work, end to end?
+
+1. Test cases live as JSONL files with a schema. A validator in CI fails on duplicates, missing data or a hidden-set case leaking into results.
+2. At the start of each month a scheduled GitHub Actions run sends every case to every enabled model through one OpenAI-compatible client, with pacing, retries, a neuron budget and a resumable answer cache.
+3. Code checks score half the tasks: exact JSON fields, the right label, the key fact, no invented numbers, and a reply in the user's own script.
+4. A separate judge model grades open answers 1 to 5, blind to which model wrote them and in random order.
+5. Scores roll up with every task weighted equally, with 95% bootstrap ranges. Overlapping ranges are reported as ties.
+6. Results are committed to the repo, the static leaderboard is rebuilt, and Wrangler deploys it to scorecard.adityabal.com.
+
+### Why this stack?
+
+- **Pilot models: Workers AI only.** Workers AI works through my existing Cloudflare login; the other providers need keys I didn't have yet.
+- **Judge: Gemma 4 26B on Workers AI, shown but never ranked.** It's cheap in neurons and multilingual. Judges favour their own answers, so it is never ranked.
+- **Leaderboard hosting: A Worker with static assets, not Pages.** Cloudflare now routes Pages into Workers and project creation failed; static assets on Workers are the same free hosting.
+
+### Which database, and why?
+
+- **An encrypted hidden set** holds cases 006 and 010 of every task and language, encrypted with age, key kept outside git. It is the held-out 20%, chosen from cases never sent to any model, so results can't be tuned to it.
+- **A resumable answer cache** holds every answer already paid for. A run that hits a free-tier daily limit carries on the next night without paying for any call twice.
+
+### Why these design decisions?
+
+- **Allow 1,500 output tokens, not 600.** Reasoning models spend hidden tokens first. At 600, Gemma returned empty answers.
+- **An empty answer scores 0 and goes to the failure gallery.** Running out of tokens before answering is a real product failure, not missing data.
+- **Check 'same script' on free-text replies only.** JSON and intent labels are Latin by design; checking them would penalise every non-Latin language.
+- **Cost is measured neurons times $0.011 per 1,000.** It's the exact billing basis, returned with every call, so no estimate is needed.
+- **Run models in parallel, one thread each.** Free-tier latency is spiky, up to 30 to 40 seconds an answer; a sequential pilot would take over an hour.
+
+### What I'd change
+
+- Check the judge against hand-scored answers before trusting the top scores.
+- Add Groq, Google and Sarvam results once keys exist.
+<!-- how-i-built-it:end -->
+
 ## Run it
 
 ```bash
