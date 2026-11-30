@@ -40,12 +40,14 @@ The questions I'd expect with the laptop closed, answered. Also on [adityabal.co
 
 ### Why this stack?
 
+- **Harness: Python with one OpenAI-compatible client for Groq, Google AI Studio, Sarvam, OpenRouter and Workers AI.** Every provider I wanted offers an OpenAI-compatible endpoint, so one client with a base URL per provider gives one code path for pacing, retries and token counts. Adding a model is a line in models.yaml, not new code, which matters when models are deprecated mid-pilot.
 - **Pilot models: Workers AI only.** Workers AI works through my existing Cloudflare login; the other providers need keys I didn't have yet.
 - **Judge: Gemma 4 26B on Workers AI, shown but never ranked.** It's cheap in neurons and multilingual. Judges favour their own answers, so it is never ranked.
 - **Leaderboard hosting: A Worker with static assets, not Pages.** Cloudflare now routes Pages into Workers and project creation failed; static assets on Workers are the same free hosting.
 
 ### Which database, and why?
 
+- **Git, as JSONL and JSON files** holds the test cases, every model's answers and each month's scores. The data is small and read by a static page. Files in git make every monthly run versioned, diffable and reproducible, which is the point of a public benchmark, and there's no database to run or pay for.
 - **An encrypted hidden set** holds cases 006 and 010 of every task and language, encrypted with age, key kept outside git. It is the held-out 20%, chosen from cases never sent to any model, so results can't be tuned to it.
 - **A resumable answer cache** holds every answer already paid for. A run that hits a free-tier daily limit carries on the next night without paying for any call twice.
 
@@ -56,6 +58,10 @@ The questions I'd expect with the laptop closed, answered. Also on [adityabal.co
 - **Check 'same script' on free-text replies only.** JSON and intent labels are Latin by design; checking them would penalise every non-Latin language.
 - **Cost is measured neurons times $0.011 per 1,000.** It's the exact billing basis, returned with every call, so no estimate is needed.
 - **Run models in parallel, one thread each.** Free-tier latency is spiky, up to 30 to 40 seconds an answer; a sequential pilot would take over an hour.
+
+### What AI did, and what I decided
+
+Claude Code wrote the harness, scoring and site, and every commit is co-authored with it. My part was the product question, which six tasks stand for real Indian products, the fairness rules (code checks first, a blind judge that's never ranked, ties when ranges overlap), and reading every flagged answer, which is how five wrong checker rules and one wrong test case of mine were caught.
 
 ### What I'd change
 
